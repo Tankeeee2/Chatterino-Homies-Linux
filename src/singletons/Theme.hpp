@@ -153,6 +153,7 @@ public:
             QColor backgroundPulse;
             QColor searchHighlightBackground;
             QColor searchFailText;
+            QColor selection;
             QColor text;
             // Used by the ChatterListWidget & QuickSwitcherPopup
             QString styleSheet;

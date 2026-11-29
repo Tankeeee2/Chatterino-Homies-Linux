@@ -1758,10 +1758,7 @@ void SplitInput::updateTextEditPalette()
     p.setColor(QPalette::Text, this->theme->messages.textColors.regular);
 
     // Selection background color
-    p.setBrush(QPalette::Highlight,
-               this->theme->isLightTheme()
-                   ? QColor(u"#68B1FF"_s)
-                   : this->theme->tabs.selected.backgrounds.regular);
+    p.setBrush(QPalette::Highlight, this->theme->splits.input.selection);
 
     // Background color
     p.setBrush(QPalette::Base, this->backgroundColor());

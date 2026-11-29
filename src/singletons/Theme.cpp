@@ -28,42 +28,52 @@ namespace {
 using namespace chatterino;
 using namespace literals;
 
-void parseInto(const QJsonObject &obj, const QJsonObject &fallbackObj,
-               QLatin1String key, QColor &color)
+std::optional<QColor> parseColorFrom(const QJsonObject &obj, QLatin1String key)
 {
-    auto parseColorFrom = [](const auto &obj,
-                             QLatin1String key) -> std::optional<QColor> {
-        auto jsonValue = obj[key];
-        if (!jsonValue.isString()) [[unlikely]]
-        {
-            return std::nullopt;
-        }
-        QColor parsed = {jsonValue.toString()};
-        if (!parsed.isValid()) [[unlikely]]
-        {
-            qCWarning(chatterinoTheme).nospace()
-                << "While parsing " << key << ": '" << jsonValue.toString()
-                << "' isn't a valid color.";
-            return std::nullopt;
-        }
-        return parsed;
-    };
+    auto jsonValue = obj[key];
+    if (!jsonValue.isString()) [[unlikely]]
+    {
+        return std::nullopt;
+    }
+    QColor parsed = {jsonValue.toString()};
+    if (!parsed.isValid()) [[unlikely]]
+    {
+        qCWarning(chatterinoTheme).nospace()
+            << "While parsing " << key << ": '" << jsonValue.toString()
+            << "' isn't a valid color.";
+        return std::nullopt;
+    }
+    return parsed;
+}
 
-    auto firstColor = parseColorFrom(obj, key);
-    if (firstColor.has_value())
+bool parseOptionalInto(const QJsonObject &obj, const QJsonObject &fallbackObj,
+                       QLatin1String key, QColor &color)
+{
+    if (auto firstColor = parseColorFrom(obj, key); firstColor.has_value())
     {
         color = firstColor.value();
-        return;
+        return true;
     }
 
     if (!fallbackObj.isEmpty())
     {
-        auto fallbackColor = parseColorFrom(fallbackObj, key);
-        if (fallbackColor.has_value())
+        if (auto fallbackColor = parseColorFrom(fallbackObj, key);
+            fallbackColor.has_value())
         {
             color = fallbackColor.value();
-            return;
+            return true;
         }
+    }
+
+    return false;
+}
+
+void parseInto(const QJsonObject &obj, const QJsonObject &fallbackObj,
+               QLatin1String key, QColor &color)
+{
+    if (parseOptionalInto(obj, fallbackObj, key, color))
+    {
+        return;
     }
 
     qCWarning(chatterinoTheme) << key
@@ -209,6 +219,13 @@ void parseSplits(const QJsonObject &splits, const QJsonObject &splitsFallback,
         parseColor(theme.splits, input, backgroundPulse);
         parseColor(theme.splits, input, searchHighlightBackground);
         parseColor(theme.splits, input, searchFailText);
+        if (!parseOptionalInto(input, inputFallback, "selection"_L1,
+                               theme.splits.input.selection))
+        {
+            theme.splits.input.selection =
+                theme.isLightTheme() ? QColor(u"#68B1FF"_s)
+                                     : theme.tabs.selected.backgrounds.regular;
+        }
         parseColor(theme.splits, input, text);
     }
 }
@@ -540,9 +557,7 @@ void Theme::parseFrom(const QJsonObject &root, bool isCustomTheme)
         this->splits.input.background.name(QColor::HexArgb),
         this->tabs.selected.backgrounds.regular.name(QColor::HexArgb),
         this->messages.textColors.regular.name(QColor::HexArgb),
-        this->isLightTheme()
-            ? u"#68B1FF"_s
-            : this->tabs.selected.backgrounds.regular.name(QColor::HexArgb));
+        this->splits.input.selection.name(QColor::HexArgb));
 
     // Usercard buttons
     if (this->isLightTheme())
